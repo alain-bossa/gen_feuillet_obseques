@@ -49516,7 +49516,7 @@ r.push(new B.bO(p,8,p))
 r.push(l.pz(9,40,364.945,l.jl(q.r)))
 r.push(new B.bO(p,8,p))
 r.push(l.nN(1,9,40,364.945,q.w))
-if(l.fx==="messe")A.o.W(r,B.b([new B.bO(p,8,p),l.nN(1,7,55,364.945,"Sanctus :\nSaint, saint, saint, le Seigneur, Dieu de l'univers !  Le ciel et la terre sont remplis de sa gloire. \nHosanna au plus haut des cieux. \nB\xe9ni soit Celui qui est venu et qui viendra au nom du Seigneur.\nHosanna au plus haut des cieux."),new B.bO(p,8,p),l.nN(1,7,45,364.945,"Agnus Dei :\nAgneau de Dieu, qui enl\xe8ves les p\xe9ch\xe9s du monde, prends piti\xe9 de nous. \nAgneau de Dieu, qui enl\xe8ves les p\xe9ch\xe9s du monde, prends piti\xe9 de nous. \nAgneau de Dieu, qui enl\xe8ves les p\xe9ch\xe9s du monde, donne-nous la paix. "),new B.bO(p,10,p),l.py(1,165,6,l.jl(q.x),10.5,"",364.945,9,350)],n))
+if(l.fx==="messe")A.o.W(r,B.b([new B.bO(p,6,p),l.nN(1,7,55,364.945,"Sanctus :\nSaint, saint, saint, le Seigneur, Dieu de l'univers !  Le ciel et la terre sont remplis de sa gloire. \nHosanna au plus haut des cieux. \nB\xe9ni soit Celui qui est venu et qui viendra au nom du Seigneur.\nHosanna au plus haut des cieux."),new B.bO(p,6,p),l.nN(1,7,45,364.945,"Agnus Dei :\nAgneau de Dieu, qui enl\xe8ves les p\xe9ch\xe9s du monde, prends piti\xe9 de nous. \nAgneau de Dieu, qui enl\xe8ves les p\xe9ch\xe9s du monde, prends piti\xe9 de nous. \nAgneau de Dieu, qui enl\xe8ves les p\xe9ch\xe9s du monde, donne-nous la paix. "),new B.bO(p,8,p),l.py(1,160,6,l.jl(q.x),10.5,"",364.945,9,350)],n))
 return B.RM(B.b([m,s,B.aGh(new B.qR(A.tW,B.Mu(r,A.dc)))],n),A.dc)},
 $S:120}
 B.ark.prototype={

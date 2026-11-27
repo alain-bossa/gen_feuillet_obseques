@@ -8729,7 +8729,7 @@ o=B.b(["R1","R2","R3","R4"],j)
 n=B.b(["Saint M\xe9dard en Jalles","Saint Aubin de M\xe9doc","Notre dame de la Merci - Le Haillan","Saint Hilaire - Le Taillan M\xe9doc"],j)
 m=B.b(["Pretre","Officiant"],j)
 l=B.b(["messe","celebration"],j)
-j=B.b(["_Venez approchons nous","_Allez \xe0 J\xe9sus","_Qui mange ma chair","_chant a renseigner"],j)
+j=B.b(["_Venez approchons nous","_Allez \xe0 J\xe9sus","_Qui mange ma chair","_Le seigneur est ma lumi\xe8re"],j)
 k=$.ay()
 return new B.Hf(i,g,q,p,h,o,n,m,l,j,new B.wZ(A.m_,k),new B.wZ(A.m_,k),new B.wZ(A.m_,k))},
 NG:function NG(a){this.a=a},
@@ -49383,7 +49383,7 @@ case 29:b4=b1.bp(b2.gN(b4))
 case 27:j=b0.aBs(b4)
 i=p.at==="Mme"?"celle":"celui"
 f.a=f.b=null
-h=p.fx==="messe"?p.aoL(a8,0.45):A.JQ
+h=p.fx==="messe"?p.aoL(a8,0.55):A.JQ
 f.b=h.a
 f.a=h.b
 g=B.aWa(c,b,a)
@@ -49501,22 +49501,22 @@ $S:120}
 B.ari.prototype={
 $1(a){var s,r,q=this,p=null,o="    Assembl\xe9e : Gloire \xe0 Toi Seigneur",n=t.af,m=B.b([],n),l=q.b
 if(l.fx==="celebration")A.o.W(m,B.b([l.py(3,405,7,l.jl(q.c),10.5,"",364.945,9,1200)],n))
-if(l.fx==="messe")A.o.W(m,B.b([new B.bO(p,8,p),l.py(3,190,7,l.jl(q.c),10.5,"",364.945,9,600)],n))
+if(l.fx==="messe")A.o.W(m,B.b([new B.bO(p,8,p),l.py(3,190,7,l.jl(q.c),10.5,"",364.945,9,400)],n))
 m.push(new B.bO(p,8,p))
 m.push(l.G_(1,62,62,10,75,l.jl("Acclamation de l\u2019\xc9vangile:\n  All\xe9luia"),q.d,364.945))
 m.push(new B.bO(p,10,p))
-m.push(l.pz(9.5,95,364.945,q.e))
-if(l.fx==="messe")A.o.W(m,B.b([new B.bO(p,8,p),l.py(1,205,7,l.jl(q.a.b),10.5,o,364.945,9,600)],n))
+m.push(l.pz(9.5,75,364.945,q.e))
+if(l.fx==="messe")A.o.W(m,B.b([new B.bO(p,10,p),l.py(1,235,7,l.jl(q.a.b),10.5,o,364.945,9,750)],n))
 m=B.aGh(new B.qR(A.tV,B.Mu(m,A.dc)))
 s=B.aJJ(A.FZ,0.5,16)
 r=B.b([],n)
 if(l.fx==="celebration")A.o.W(r,B.b([l.py(1,405,7,l.jl(q.f),10.5,o,364.945,9,1200)],n))
 if(l.fx==="messe")A.o.W(r,B.b([l.py(0,180,7,l.jl(q.a.a),10.5,"",364.945,9,600)],n))
-r.push(new B.bO(p,6,p))
-r.push(l.pz(9,70,364.945,l.jl(q.r)))
-r.push(new B.bO(p,6,p))
-r.push(l.nN(1,9,55,364.945,q.w))
-if(l.fx==="messe")A.o.W(r,B.b([new B.bO(p,6,p),l.nN(1,7,58,364.945,"Sanctus :\nSaint, saint, saint, le Seigneur, Dieu de l'univers !  Le ciel et la terre sont remplis de sa gloire. \nHosanna au plus haut des cieux. \nB\xe9ni soit Celui qui est venu et qui viendra au nom du Seigneur.\nHosanna au plus haut des cieux."),new B.bO(p,6,p),l.nN(1,7,50,364.945,"Agnus Dei :\nAgneau de Dieu, qui enl\xe8ves les p\xe9ch\xe9s du monde, prends piti\xe9 de nous. \nAgneau de Dieu, qui enl\xe8ves les p\xe9ch\xe9s du monde, prends piti\xe9 de nous. \nAgneau de Dieu, qui enl\xe8ves les p\xe9ch\xe9s du monde, donne-nous la paix. "),new B.bO(p,8,p),l.py(1,165,6,l.jl(q.x),10.5,"",364.945,9,350)],n))
+r.push(new B.bO(p,8,p))
+r.push(l.pz(9,40,364.945,l.jl(q.r)))
+r.push(new B.bO(p,8,p))
+r.push(l.nN(1,9,40,364.945,q.w))
+if(l.fx==="messe")A.o.W(r,B.b([new B.bO(p,8,p),l.nN(1,7,55,364.945,"Sanctus :\nSaint, saint, saint, le Seigneur, Dieu de l'univers !  Le ciel et la terre sont remplis de sa gloire. \nHosanna au plus haut des cieux. \nB\xe9ni soit Celui qui est venu et qui viendra au nom du Seigneur.\nHosanna au plus haut des cieux."),new B.bO(p,8,p),l.nN(1,7,45,364.945,"Agnus Dei :\nAgneau de Dieu, qui enl\xe8ves les p\xe9ch\xe9s du monde, prends piti\xe9 de nous. \nAgneau de Dieu, qui enl\xe8ves les p\xe9ch\xe9s du monde, prends piti\xe9 de nous. \nAgneau de Dieu, qui enl\xe8ves les p\xe9ch\xe9s du monde, donne-nous la paix. "),new B.bO(p,10,p),l.py(1,165,6,l.jl(q.x),10.5,"",364.945,9,350)],n))
 return B.RM(B.b([m,s,B.aGh(new B.qR(A.tW,B.Mu(r,A.dc)))],n),A.dc)},
 $S:120}
 B.ark.prototype={

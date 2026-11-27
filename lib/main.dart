@@ -65,7 +65,7 @@ class _FeuilletFormPageState extends State<FeuilletFormPage> {
     '_Venez approchons nous',
     '_Allez à Jésus',
     '_Qui mange ma chair',
-    '_chant a renseigner',
+    '_Le seigneur est ma lumière',
   ];
 
   static const String notrePereTxt = '''
@@ -551,7 +551,7 @@ Prière litanique
     final double headerImageWidth = contentWidth - headerTextWidth - gap;
 
     final (evangileLeftTxt, evangileRightTxt) = selectedMesse == 'messe'
-        ? _splitEvangileLines(evangileTxt, leftRatio: 0.45)
+        ? _splitEvangileLines(evangileTxt, leftRatio: 0.55)
         : ('', '');
 
     final baseTheme = pw.ThemeData.withFont(
@@ -780,7 +780,7 @@ Seigneur, prends pitié de nous''',
                           singleColFontSize: 10.5,
                           twoColFontSize: 9.0,
                           minFontSize: 7.0,
-                          twoColThresholdChars: 600,
+                          twoColThresholdChars: 400,
                           boldLinesCount: 3,
                           texteAssemblee: '',
                         ),
@@ -800,19 +800,19 @@ Seigneur, prends pitié de nous''',
                       _buildFlowZone(
                         rawText: cel2,
                         maxWidth: zoneWidth,
-                        maxHeight: 95,
+                        maxHeight: 75,
                         initialFontSize: 9.5,
                       ),
                       if (selectedMesse == 'messe') ...[
-                        pw.SizedBox(height: 8),
+                        pw.SizedBox(height: 10),
                         _buildAdaptiveTwoColumnText(
                           rawText: _normalizePdfApostrophes(evangileLeftTxt),
                           totalWidth: zoneWidth,
-                          maxHeight: 205,
+                          maxHeight: 235,
                           singleColFontSize: 10.5,
                           twoColFontSize: 9.0,
                           minFontSize: 7.0,
-                          twoColThresholdChars: 600,
+                          twoColThresholdChars: 750,
                           boldLinesCount: 1,
                           texteAssemblee:
                           '    Assemblée : Gloire à Toi Seigneur',
@@ -860,39 +860,39 @@ Seigneur, prends pitié de nous''',
                           texteAssemblee: '',
                         ),
                       ],
-                      pw.SizedBox(height: 6),
+                      pw.SizedBox(height: 8),
                       _buildFlowZone(
                         rawText: _normalizePdfApostrophes(cel3),
                         maxWidth: zoneWidth,
-                        maxHeight: 70,
+                        maxHeight: 40,
                         initialFontSize: 9.0,
                       ),
-                      pw.SizedBox(height: 6),
+                      pw.SizedBox(height: 8),
                       _buildFlowZone(
                         rawText: refrainTxt,
                         maxWidth: zoneWidth,
-                        maxHeight: 55,
+                        maxHeight: 40,
                         initialFontSize: 9,
                         boldLinesCount: 1,
                       ),
                       if (selectedMesse == 'messe') ...[
-                        pw.SizedBox(height: 6),
+                        pw.SizedBox(height: 8),
                         _buildFlowZone(
                           rawText: Sanctus,
                           maxWidth: zoneWidth,
-                          maxHeight: 58,
-                          initialFontSize: 7,
-                          boldLinesCount: 1,
-                        ),
-                        pw.SizedBox(height: 6),
-                        _buildFlowZone(
-                          rawText: AgnusDei,
-                          maxWidth: zoneWidth,
-                          maxHeight: 50,
+                          maxHeight: 55,
                           initialFontSize: 7,
                           boldLinesCount: 1,
                         ),
                         pw.SizedBox(height: 8),
+                        _buildFlowZone(
+                          rawText: AgnusDei,
+                          maxWidth: zoneWidth,
+                          maxHeight: 45,
+                          initialFontSize: 7,
+                          boldLinesCount: 1,
+                        ),
+                        pw.SizedBox(height: 10),
                         _buildAdaptiveTwoColumnText(
                           rawText: _normalizePdfApostrophes(chantCommTxt),
                           totalWidth: zoneWidth,
@@ -904,7 +904,6 @@ Seigneur, prends pitié de nous''',
                           boldLinesCount: 1,
                           texteAssemblee: '',
                         ),
-
                       ],
                     ],
                   ),

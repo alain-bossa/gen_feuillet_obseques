@@ -8729,7 +8729,7 @@ o=B.b(["R1","R2","R3","R4"],j)
 n=B.b(["Saint M\xe9dard en Jalles","Saint Aubin de M\xe9doc","Notre dame de la Merci - Le Haillan","Saint Hilaire - Le Taillan M\xe9doc"],j)
 m=B.b(["Pretre","Officiant"],j)
 l=B.b(["messe","celebration"],j)
-j=B.b(["_Venez approchons nous","_Allez \xe0 J\xe9sus","_Qui mange ma chair","_Le seigneur est ma lumi\xe8re"],j)
+j=B.b(["Venez approchons nous","Allez \xe0 J\xe9sus","Qui mange ma chair","Le seigneur est ma lumi\xe8re"],j)
 k=$.ay()
 return new B.Hf(i,g,q,p,h,o,n,m,l,j,new B.wZ(A.m_,k),new B.wZ(A.m_,k),new B.wZ(A.m_,k))},
 NG:function NG(a){this.a=a},
@@ -8757,7 +8757,7 @@ _.dx="R1"
 _.dy="Saint M\xe9dard en Jalles"
 _.fr="Officiant"
 _.fx="celebration"
-_.fy="_Venez approchons nous"
+_.fy="Venez approchons nous"
 _.id=_.go=null
 _.k1=!1
 _.c=_.a=_.k3=_.k2=null},
@@ -49516,7 +49516,7 @@ r.push(new B.bO(p,8,p))
 r.push(l.pz(9,40,364.945,l.jl(q.r)))
 r.push(new B.bO(p,8,p))
 r.push(l.nN(1,9,40,364.945,q.w))
-if(l.fx==="messe")A.o.W(r,B.b([new B.bO(p,6,p),l.nN(1,7,55,364.945,"Sanctus :\nSaint, saint, saint, le Seigneur, Dieu de l'univers !  Le ciel et la terre sont remplis de sa gloire. \nHosanna au plus haut des cieux. \nB\xe9ni soit Celui qui est venu et qui viendra au nom du Seigneur.\nHosanna au plus haut des cieux."),new B.bO(p,6,p),l.nN(1,7,45,364.945,"Agnus Dei :\nAgneau de Dieu, qui enl\xe8ves les p\xe9ch\xe9s du monde, prends piti\xe9 de nous. \nAgneau de Dieu, qui enl\xe8ves les p\xe9ch\xe9s du monde, prends piti\xe9 de nous. \nAgneau de Dieu, qui enl\xe8ves les p\xe9ch\xe9s du monde, donne-nous la paix. "),new B.bO(p,8,p),l.py(1,160,6,l.jl(q.x),10.5,"",364.945,9,350)],n))
+if(l.fx==="messe")A.o.W(r,B.b([new B.bO(p,6,p),l.nN(1,7,55,364.945,"Sanctus :\nSaint, saint, saint, le Seigneur, Dieu de l'univers !  Le ciel et la terre sont remplis de sa gloire. \nHosanna au plus haut des cieux. \nB\xe9ni soit Celui qui est venu et qui viendra au nom du Seigneur.\nHosanna au plus haut des cieux."),new B.bO(p,6,p),l.nN(1,7,45,364.945,"Agnus Dei :\nAgneau de Dieu, qui enl\xe8ves les p\xe9ch\xe9s du monde, prends piti\xe9 de nous. \nAgneau de Dieu, qui enl\xe8ves les p\xe9ch\xe9s du monde, prends piti\xe9 de nous. \nAgneau de Dieu, qui enl\xe8ves les p\xe9ch\xe9s du monde, donne-nous la paix. "),new B.bO(p,8,p),l.py(1,150,6,l.jl(q.x),10.5,"",364.945,9,350)],n))
 return B.RM(B.b([m,s,B.aGh(new B.qR(A.tW,B.Mu(r,A.dc)))],n),A.dc)},
 $S:120}
 B.ark.prototype={

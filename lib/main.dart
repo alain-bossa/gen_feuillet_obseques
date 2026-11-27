@@ -62,10 +62,10 @@ class _FeuilletFormPageState extends State<FeuilletFormPage> {
   final List<String> celebrants = ['Pretre', 'Officiant'];
   final List<String> typesCelebration = ['messe', 'celebration'];
   final List<String> chantsCommunion = [
-    '_Venez approchons nous',
-    '_Allez à Jésus',
-    '_Qui mange ma chair',
-    '_Le seigneur est ma lumière',
+    'Venez approchons nous',
+    'Allez à Jésus',
+    'Qui mange ma chair',
+    'Le seigneur est ma lumière',
   ];
 
   static const String notrePereTxt = '''
@@ -135,7 +135,7 @@ Temps de prière personnelle :
   String selectedEglise = 'Saint Médard en Jalles';
   String selectedCelebrant = 'Officiant';
   String selectedMesse = 'celebration';
-  String selectedChantComm = '_Venez approchons nous';
+  String selectedChantComm = 'Venez approchons nous';
 
   Uint8List? customImageBytes;
   String? customImageName;
@@ -896,7 +896,7 @@ Seigneur, prends pitié de nous''',
                         _buildAdaptiveTwoColumnText(
                           rawText: _normalizePdfApostrophes(chantCommTxt),
                           totalWidth: zoneWidth,
-                          maxHeight: 160,
+                          maxHeight: 150,
                           singleColFontSize: 10.5,
                           twoColFontSize: 9.0,
                           minFontSize: 6.0,

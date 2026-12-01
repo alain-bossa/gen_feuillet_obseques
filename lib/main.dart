@@ -540,7 +540,7 @@ Temps de prière personnelle :
     final celleOuCelui = selectedTitre == 'Mme' ? 'celle' : 'celui';
     final priereLitanique = '''
 Prière litanique
-  Prends avec toi Seigneur $celleOuCelui que nous aimons.''';
+  Accueille près de toi $celleOuCelui que nous aimons.''';
 
     const pageFormat = PdfPageFormat(841.89, 600, marginAll: 24);
     const double colWidth = (841.89 - 48 - 24) / 2;
@@ -551,7 +551,7 @@ Prière litanique
     final double headerImageWidth = contentWidth - headerTextWidth - gap;
 
     final (evangileLeftTxt, evangileRightTxt) = selectedMesse == 'messe'
-        ? _splitEvangileLines(evangileTxt, leftRatio: 0.55)
+        ? _splitEvangileLines(evangileTxt, leftRatio: 0.54)
         : ('', '');
 
     final baseTheme = pw.ThemeData.withFont(
@@ -580,7 +580,7 @@ Prière litanique
                       rawText: _normalizePdfApostrophes(notrePereTxt),
                       sideImage: notrePereImage,
                       totalWidth: zoneWidth,
-                      maxHeight: 155,
+                      maxHeight: 170,
                       imageWidth: 62,
                       imageHeight: 76,
                       initialFontSize: 10.0,
@@ -607,7 +607,7 @@ Prière litanique
                       rawText: _normalizePdfApostrophes(jeVousSalueMarieTxt),
                       sideImage: jeVousSalueImage,
                       totalWidth: zoneWidth,
-                      maxHeight: 130,
+                      maxHeight: 145,
                       imageWidth: 62,
                       imageHeight: 78,
                       initialFontSize: 10.0,
@@ -627,13 +627,6 @@ Prière litanique
                       maxWidth: zoneWidth,
                       maxHeight: 80,
                       initialFontSize: 9.5,
-                    ),
-                    pw.SizedBox(height: 20),
-                    _buildFlowZone(
-                      rawText: "      ",
-                      maxWidth: zoneWidth,
-                      maxHeight: 70,
-                      initialFontSize: 8,
                     ),
                     pw.SizedBox(height: 5),
                     _buildFlowZone(
@@ -896,7 +889,7 @@ Seigneur, prends pitié de nous''',
                         _buildAdaptiveTwoColumnText(
                           rawText: _normalizePdfApostrophes(chantCommTxt),
                           totalWidth: zoneWidth,
-                          maxHeight: 150,
+                          maxHeight: 165,
                           singleColFontSize: 10.5,
                           twoColFontSize: 9.0,
                           minFontSize: 6.0,
@@ -950,7 +943,7 @@ Seigneur, prends pitié de nous''',
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Feuillet Obsèques - Paroisse St Joseph des Jalles    -    V1.0 ©AC 2026'),
+        title: const Text('Feuillet Obsèques - Paroisse St Joseph des Jalles    -    V1.01 ©AC 2026'),
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),

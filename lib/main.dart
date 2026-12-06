@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:typed_data';
+import 'package:archive/archive.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show rootBundle;
@@ -38,6 +39,7 @@ class FeuilletFormPage extends StatefulWidget {
 
 class _FeuilletFormPageState extends State<FeuilletFormPage> {
   // Listes identiques au script Python
+  bool showFileButtons = false;
   final List<String> titres = ['Mr', 'Mme'];
   final List<String> lectures = List.generate(17, (i) => 'L${i + 1}');
   final List<String> psaumes = [
@@ -109,9 +111,13 @@ Agneau de Dieu, qui enlèves les péchés du monde, prends pitié de nous.
 Agneau de Dieu, qui enlèves les péchés du monde, prends pitié de nous. 
 Agneau de Dieu, qui enlèves les péchés du monde, donne-nous la paix. ''';
 
-  static const String oraisonEtEnvoi = '''
+  static const String oraisonEtEnvoiCel = '''
 Oraison et Envoi : 
   Des corbeilles seront présentes à la sortie. Si vous le souhaitez, vous pouvez manifester, par un don, votre participation à la vie matérielle de notre paroisse. L’Église en France n’a pas d’autres ressources financières que les dons des fidèles. Faire un don, c’est donner un peu de soi pour soutenir la mission de notre paroisse.''';
+
+  static const String oraisonEtEnvoiMes = '''
+Offertoire : 
+  Des corbeilles vont circuler. Si vous le souhaitez, vous pouvez manifester, par un don, votre participation à la vie matérielle de notre paroisse. L’Église en France n’a pas d’autres ressources financières que les dons des fidèles. Faire un don, c’est donner un peu de soi pour soutenir la mission de notre paroisse.''';
 
   static const String acclamationEvangile = '''
 Acclamation de l’Évangile:
@@ -142,6 +148,21 @@ Temps de prière personnelle :
   bool isGenerating = false;
   String? customChantCommText;
   String? customChantCommName;
+
+  String? customLectureText;
+  String? customLectureName;
+
+  String? customPsaumeText;
+  String? customPsaumeName;
+
+  String? customEvangileText;
+  String? customEvangileName;
+
+  String? customPuText;
+  String? customPuName;
+
+  String? customRefrainText;
+  String? customRefrainName;
 
   void _onMesseChanged(String? val) {
     if (val == null) return;
@@ -225,10 +246,96 @@ Temps de prière personnelle :
     }
   }
 
+  Future<Uint8List?> _tryLoadAssetBytes(String path) async {
+    try {
+      final data = await rootBundle.load(path);
+      return data.buffer.asUint8List();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Widget _buildCustomTxtButton({
+    required String defaultLabel,
+    required String? loadedName,
+    required VoidCallback onPick,
+    required VoidCallback onClear,
+  }) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        OutlinedButton.icon(
+          onPressed: onPick,
+          icon: const Icon(Icons.file_open, size: 12),
+          label: Text(
+            loadedName ?? defaultLabel,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontSize: 10,
+              fontStyle: FontStyle.italic,
+            ),
+          ),
+        ),
+        if (loadedName != null) ...[
+          const SizedBox(width: 2),
+          IconButton(
+            tooltip: 'Revenir à la liste',
+            onPressed: onClear,
+            icon: const Icon(Icons.close, size: 12),
+          ),
+        ],
+      ],
+    );
+  }
+
+  Future<void> _pickLiturgicalTxtFile({
+    required void Function(String text, String fileName) onLoaded,
+  }) async {
+    const typeGroup = XTypeGroup(
+      label: 'Texte',
+      extensions: ['txt'],
+      mimeTypes: ['text/plain'],
+    );
+
+    final XFile? file = await openFile(acceptedTypeGroups: [typeGroup]);
+    if (file == null) return;
+
+    if (!file.name.toLowerCase().endsWith('.txt')) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Veuillez sélectionner un fichier texte (.txt).'),
+        ),
+      );
+      return;
+    }
+
+    final bytes = await file.readAsBytes();
+    final cleaned = utf8
+        .decode(bytes, allowMalformed: true)
+        .replaceAll('\r\n', '\n')
+        .replaceAll('\r', '\n')
+        .trim();
+
+    if (cleaned.isEmpty) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Le fichier texte sélectionné est vide.')),
+      );
+      return;
+    }
+
+    if (!mounted) return;
+    setState(() {
+      onLoaded(cleaned, file.name);
+    });
+  }
+
   /// Prépare le texte de la PU avec remplacement de _iel_, _Refrain et _Prenom_
   Future<String> _buildPreparedPuText() async {
-    final rawPU = await _loadAssetText('$selectedPU.txt');
-    final refrainContent = await _loadAssetText('$selectedRefrain.txt');
+    final rawPU = customPuText ?? await _loadAssetText('$selectedPU.txt');
+    final refrainContent =
+        customRefrainText ?? await _loadAssetText('$selectedRefrain.txt');
     final pronom = selectedTitre == 'Mr' ? 'il' : 'elle';
 
     return rawPU
@@ -253,8 +360,8 @@ Temps de prière personnelle :
         .replaceAll('\u2019', "'") // ’ (apostrophe courbe droite)
         .replaceAll('\u2018', "'") // ‘ (guillemet/apostrophe courbe gauche)
         .replaceAll('\u02BC', "'") // ʼ (lettre modificative apostrophe)
-        .replaceAll('´', "'")       // accent aigu utilisé comme apostrophe
-        .replaceAll('`', "'");      // accent grave
+        .replaceAll('´', "'") // accent aigu utilisé comme apostrophe
+        .replaceAll('`', "'"); // accent grave
   }
 
   /// Découpe evangileTxt en (partieGauche, partieDroite) selon la proportion
@@ -269,14 +376,897 @@ Temps de prière personnelle :
     final lines = trimmed.split('\n');
     if (lines.length <= 2) return (trimmed, '');
 
-    final int splitIndex = (lines.length * leftRatio).round().clamp(1, lines.length - 1);
+    final int splitIndex =
+    (lines.length * leftRatio).round().clamp(1, lines.length - 1);
     final leftPart = lines.take(splitIndex).join('\n');
     final rightPart = lines.skip(splitIndex).join('\n');
     return (leftPart, rightPart);
   }
 
-  /// Affiche le texte en 1 colonne si court, ou en 2 sous-colonnes si long
-  /// afin d'éviter une police trop petite à l'impression.
+  // --- FONCTIONS EXPORT POWERPOINT (.pptx) ---
+  String _xmlEscape(String input) {
+    return input
+        .replaceAll('&', '&amp;')
+        .replaceAll('<', '&lt;')
+        .replaceAll('>', '&gt;')
+        .replaceAll('"', '&quot;')
+        .replaceAll("'", '&apos;');
+  }
+
+  /// Convertit des millimètres en EMU (unité interne PowerPoint : 1 mm = 36000 EMU)
+  int _mmToEmu(double mm) => (mm * 36000).round();
+
+  /// Crée une zone de texte positionnée avec précision (en mm) sur la diapositive
+  /// Ajoute automatiquement une mise en page en 1 ou 2 sous-colonnes avec réduction de police
+  /// identique à _buildAdaptiveTwoColumnText du PDF.
+  String _pptxAdaptiveTextBox({
+    required int baseId,
+    required String rawText,
+    required double xMm,
+    required double yMm,
+    required double wMm,
+    required double hMm,
+    double singleColFontSize = 10.0,
+    double twoColFontSize = 8.5,
+    double minFontSize = 6.0,
+    int twoColThresholdChars = 30500,
+    int boldLinesCount = 0,
+    bool center = false,
+    String texteAssemblee = '',
+  }) {
+    if (rawText.trim().isEmpty) return '';
+
+    const double mmToPt = 2.83465;
+    final double maxWidthPt = wMm * mmToPt;
+    final double maxHeightPt = hMm * mmToPt;
+
+    final bool isLong =
+        (rawText.length + texteAssemblee.length) >= twoColThresholdChars;
+
+    if (!isLong) {
+      final fullText =
+      texteAssemblee.isNotEmpty ? '$rawText\n$texteAssemblee' : rawText;
+      final double adaptedSize = _computeAdaptiveFontSize(
+        text: fullText,
+        maxWidth: maxWidthPt,
+        maxHeight: maxHeightPt,
+        initialFontSize: singleColFontSize,
+        minFontSize: minFontSize,
+        step: 0.25,
+      );
+
+      return _pptxTextBox(
+        id: baseId,
+        rawText: rawText,
+        xMm: xMm,
+        yMm: yMm,
+        wMm: wMm,
+        hMm: hMm,
+        fontSizePt: adaptedSize,
+        boldLinesCount: boldLinesCount,
+        center: center,
+        texteAssemblee: texteAssemblee,
+      );
+    }
+
+    const double colGapMm = 3.5;
+    final double subColWidthMm = (wMm - colGapMm) / 2;
+    final double subColWidthPt = subColWidthMm * mmToPt;
+
+    final lines = rawText.split('\n');
+    final int mid = (lines.length / 2).ceil();
+    final String leftText = lines.take(mid).join('\n');
+    final String rightText = lines.skip(mid).join('\n');
+
+    final String fullLeftText =
+    texteAssemblee.isNotEmpty ? '$leftText\n$texteAssemblee' : leftText;
+
+    final double leftFontSize = _computeAdaptiveFontSize(
+      text: fullLeftText,
+      maxWidth: subColWidthPt,
+      maxHeight: maxHeightPt,
+      initialFontSize: twoColFontSize,
+      minFontSize: minFontSize,
+      step: 0.25,
+    );
+    final double rightFontSize = _computeAdaptiveFontSize(
+      text: rightText,
+      maxWidth: subColWidthPt,
+      maxHeight: maxHeightPt,
+      initialFontSize: twoColFontSize,
+      minFontSize: minFontSize,
+      step: 0.25,
+    );
+    final double unifiedFontSize =
+    leftFontSize < rightFontSize ? leftFontSize : rightFontSize;
+
+    final leftBox = _pptxTextBox(
+      id: baseId,
+      rawText: leftText,
+      xMm: xMm,
+      yMm: yMm,
+      wMm: subColWidthMm,
+      hMm: hMm,
+      fontSizePt: unifiedFontSize,
+      boldLinesCount: boldLinesCount,
+      texteAssemblee: texteAssemblee,
+    );
+
+    final rightBox = _pptxTextBox(
+      id: baseId + 100,
+      rawText: rightText,
+      xMm: xMm + subColWidthMm + colGapMm,
+      yMm: yMm,
+      wMm: subColWidthMm,
+      hMm: hMm,
+      fontSizePt: unifiedFontSize,
+      boldLinesCount: 0,
+    );
+
+    return '$leftBox\n$rightBox';
+  }
+
+  /// Crée une zone de texte positionnée avec précision (en mm) sur la diapositive
+  String _pptxTextBox({
+    required int id,
+    required String rawText,
+    required double xMm,
+    required double yMm,
+    required double wMm,
+    required double hMm,
+    double fontSizePt = 10.0,
+    int boldLinesCount = 0,
+    bool center = false,
+    String texteAssemblee = '',
+  }) {
+    final trimmed = rawText.trim();
+    if (trimmed.isEmpty) return '';
+
+    final x = _mmToEmu(xMm);
+    final y = _mmToEmu(yMm);
+    final cx = _mmToEmu(wMm);
+    final cy = _mmToEmu(hMm);
+    final sz = (fontSizePt * 100).round();
+    final alignAttr = center ? ' algn="ctr"' : ' algn="l"';
+    final lines = trimmed.split('\n');
+    final pBuffer = StringBuffer();
+
+    for (int i = 0; i < lines.length; i++) {
+      final isBold =
+          i < boldLinesCount || (i == 0 && texteAssemblee.isNotEmpty);
+      final boldAttr = isBold ? ' b="1"' : ' b="0"';
+      pBuffer.writeln('''
+        <a:p>
+          <a:pPr$alignAttr>
+            <a:spcBef><a:spcPts val="0"/></a:spcBef>
+            <a:spcAft><a:spcPts val="100"/></a:spcAft>
+          </a:pPr>
+          <a:r>
+            <a:rPr lang="fr-FR" sz="$sz"$boldAttr dirty="0">
+              <a:latin typeface="Calibri"/>
+            </a:rPr>
+            <a:t>${_xmlEscape(lines[i])}</a:t>
+          </a:r>
+        </a:p>''');
+
+      if (i == 0 && texteAssemblee.isNotEmpty) {
+        final italicSz = ((fontSizePt - 1.0) * 100).round();
+        pBuffer.writeln('''
+        <a:p>
+          <a:pPr$alignAttr>
+            <a:spcBef><a:spcPts val="0"/></a:spcBef>
+            <a:spcAft><a:spcPts val="100"/></a:spcAft>
+          </a:pPr>
+          <a:r>
+            <a:rPr lang="fr-FR" sz="$italicSz" i="1" dirty="0">
+              <a:latin typeface="Calibri"/>
+            </a:rPr>
+            <a:t>${_xmlEscape(texteAssemblee)}</a:t>
+          </a:r>
+        </a:p>''');
+      }
+    }
+
+    return '''
+    <p:sp>
+      <p:nvSpPr>
+        <p:cNvPr id="$id" name="TextBox $id"/>
+        <p:cNvSpPr txBox="1"/>
+        <p:nvPr/>
+      </p:nvSpPr>
+      <p:spPr>
+        <a:xfrm>
+          <a:off x="$x" y="$y"/>
+          <a:ext cx="$cx" cy="$cy"/>
+        </a:xfrm>
+        <a:prstGeom prst="rect"><a:avLst/></a:prstGeom>
+        <a:noFill/>
+      </p:spPr>
+      <p:txBody>
+        <a:bodyPr wrap="square" lIns="18000" tIns="9000" rIns="18000" bIns="9000" anchor="t">
+          <a:normAutofit/>
+        </a:bodyPr>
+        <a:lstStyle/>
+        ${pBuffer.toString()}
+      </p:txBody>
+    </p:sp>''';
+  }
+
+  /// Crée une image positionnée avec précision (en mm) sur la diapositive
+  String _pptxPicture({
+    required int id,
+    required String rId,
+    required double xMm,
+    required double yMm,
+    required double wMm,
+    required double hMm,
+  }) {
+    final x = _mmToEmu(xMm);
+    final y = _mmToEmu(yMm);
+    final cx = _mmToEmu(wMm);
+    final cy = _mmToEmu(hMm);
+
+    return '''
+    <p:pic>
+      <p:nvPicPr>
+        <p:cNvPr id="$id" name="Picture $id"/>
+        <p:cNvPicPr><a:picLocks noChangeAspect="1"/></p:cNvPicPr>
+        <p:nvPr/>
+      </p:nvPicPr>
+      <p:blipFill>
+        <a:blip r:embed="$rId"/>
+        <a:stretch><a:fillRect/></a:stretch>
+      </p:blipFill>
+      <p:spPr>
+        <a:xfrm>
+          <a:off x="$x" y="$y"/>
+          <a:ext cx="$cx" cy="$cy"/>
+        </a:xfrm>
+        <a:prstGeom prst="rect"><a:avLst/></a:prstGeom>
+      </p:spPr>
+    </p:pic>''';
+  }
+
+  /// Ligne verticale centrale de pliage (x = 148.5 mm)
+  String _pptxFoldLine(int id) {
+    final x = _mmToEmu(148.5);
+    final y = _mmToEmu(8);
+    final cy = _mmToEmu(194);
+    return '''
+    <p:cxnSp>
+      <p:nvCxnSpPr>
+        <p:cNvPr id="$id" name="Pli $id"/>
+        <p:cNvCxnSpPr/>
+        <p:nvPr/>
+      </p:nvCxnSpPr>
+      <p:spPr>
+        <a:xfrm>
+          <a:off x="$x" y="$y"/>
+          <a:ext cx="0" cy="$cy"/>
+        </a:xfrm>
+        <a:prstGeom prst="line"><a:avLst/></a:prstGeom>
+        <a:ln w="6350">
+          <a:solidFill><a:srgbClr val="B0B0B0"/></a:solidFill>
+          <a:prstDash val="dash"/>
+        </a:ln>
+      </p:spPr>
+    </p:cxnSp>''';
+  }
+
+  String _wrapSlideXml(String shapesXml) {
+    return '''<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<p:sld xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"
+       xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+       xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main">
+  <p:cSld>
+    <p:spTree>
+      <p:nvGrpSpPr>
+        <p:cNvPr id="1" name=""/>
+        <p:cNvGrpSpPr/>
+        <p:nvPr/>
+      </p:nvGrpSpPr>
+      <p:grpSpPr>
+        <a:xfrm>
+          <a:off x="0" y="0"/>
+          <a:ext cx="0" cy="0"/>
+          <a:chOff x="0" y="0"/>
+          <a:chExt cx="0" cy="0"/>
+        </a:xfrm>
+      </p:grpSpPr>
+      $shapesXml
+    </p:spTree>
+  </p:cSld>
+  <p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr>
+</p:sld>''';
+  }
+
+  Future<Uint8List> _buildPptxBytes() async {
+    final intentionTxt = await _loadAssetText('$selectedEglise.txt');
+    final cel1 = await _loadAssetText('${selectedCelebrant}1.txt');
+    final cel2 = await _loadAssetText('${selectedCelebrant}2.txt');
+    final cel3 = await _loadAssetText('${selectedCelebrant}3.txt');
+    final cel4 = await _loadAssetText('${selectedCelebrant}4.txt');
+    final cel5 = await _loadAssetText('${selectedCelebrant}5.txt');
+    final lectureTxt =
+        customLectureText ?? await _loadAssetText('$selectedLecture.txt');
+    final psaumeTxt =
+        customPsaumeText ?? await _loadAssetText('$selectedPsaume.txt');
+    final evangileTxt =
+        customEvangileText ?? await _loadAssetText('$selectedEvangile.txt');
+    final refrainTxt =
+        customRefrainText ?? await _loadAssetText('$selectedRefrain.txt');
+    final chantCommTxt = selectedMesse == 'messe'
+        ? (customChantCommText ?? await _loadAssetText('$selectedChantComm.txt'))
+        : '';
+
+    final celleOuCelui = selectedTitre == 'Mme' ? 'celle' : 'celui';
+    final priereLitanique = '''
+Prière litanique
+  Accueille près de toi $celleOuCelui que nous aimons.''';
+
+    final (evangileLeftTxt, evangileRightTxt) = selectedMesse == 'messe'
+        ? _splitEvangileLines(evangileTxt, leftRatio: 0.54)
+        : ('', '');
+
+    final archive = Archive();
+    int mediaCounter = 1;
+
+    Future<String?> addMedia(Uint8List? bytes, String ext) async {
+      if (bytes == null || bytes.isEmpty) return null;
+      final fileName = 'image${mediaCounter++}.$ext';
+      archive.addFile(ArchiveFile('ppt/media/$fileName', bytes.length, bytes));
+      return fileName;
+    }
+
+    final Uint8List? egliseBytes = customImageBytes ??
+        await _tryLoadAssetBytes('assets/donnees/$selectedEglise.jpg');
+    final egliseExt = (customImageName != null &&
+        customImageName!.toLowerCase().endsWith('.png'))
+        ? 'png'
+        : 'jpeg';
+
+    final mediaEglise = await addMedia(egliseBytes, egliseExt);
+    final mediaNotrePere = await addMedia(
+      await _tryLoadAssetBytes('assets/donnees/notre_pere.jpg'),
+      'jpeg',
+    );
+    final mediaJeVousSalue = await addMedia(
+      await _tryLoadAssetBytes('assets/donnees/je_vous_salue_marie.jpg'),
+      'jpeg',
+    );
+    final mediaAcclamation = await addMedia(
+      await _tryLoadAssetBytes('assets/donnees/acclamation_evangile.jpg'),
+      'jpeg',
+    );
+
+    // --- DIAPOSITIVE 1 (A4 Paysage : 297 mm x 210 mm) ---
+    final slide1Rels = StringBuffer();
+    final slide1Shapes = StringBuffer()..writeln(_pptxFoldLine(2));
+    int s1RelId = 2;
+
+    if (mediaNotrePere != null) {
+      final rId = 'rId${s1RelId++}';
+      slide1Rels.writeln(
+          '<Relationship Id="$rId" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/$mediaNotrePere"/>');
+      slide1Shapes.writeln(_pptxPicture(
+          id: 10, rId: rId, xMm: 118, yMm: 10, wMm: 22, hMm: 27));
+    }
+    if (mediaJeVousSalue != null) {
+      final rId = 'rId${s1RelId++}';
+      slide1Rels.writeln(
+          '<Relationship Id="$rId" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/$mediaJeVousSalue"/>');
+      slide1Shapes.writeln(_pptxPicture(
+          id: 11, rId: rId, xMm: 118, yMm: 98, wMm: 22, hMm: 27));
+    }
+    if (mediaEglise != null) {
+      final rId = 'rId${s1RelId++}';
+      slide1Rels.writeln(
+          '<Relationship Id="$rId" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/$mediaEglise"/>');
+      slide1Shapes.writeln(_pptxPicture(
+          id: 12, rId: rId, xMm: 256, yMm: 8, wMm: 32, hMm: 28));
+    }
+
+    // Volet gauche Slide 1
+    slide1Shapes
+      ..writeln(_pptxAdaptiveTextBox(
+        baseId: 20,
+        rawText: notrePereTxt,
+        xMm: 8,
+        yMm: 8,
+        wMm: mediaNotrePere != null ? 108 : 133,
+        hMm: 60,
+        singleColFontSize: 10.0,
+        minFontSize: 6.5,
+        boldLinesCount: 1,
+      ))
+      ..writeln(_pptxAdaptiveTextBox(
+        baseId: 21,
+        rawText: tempsDePrierePerso,
+        xMm: 8,
+        yMm: 70,
+        wMm: 133,
+        hMm: 17,
+        singleColFontSize: 8.0,
+        minFontSize: 6.0,
+        boldLinesCount: 1,
+      ))
+      ..writeln(_pptxAdaptiveTextBox(
+        baseId: 22,
+        rawText: priereLitanique,
+        xMm: 8,
+        yMm: 88,
+        wMm: 133,
+        hMm: 14,
+        singleColFontSize: 9.5,
+        minFontSize: 6.5,
+        boldLinesCount: 1,
+      ))
+      ..writeln(_pptxAdaptiveTextBox(
+        baseId: 23,
+        rawText: jeVousSalueMarieTxt,
+        xMm: 8,
+        yMm: 103,
+        wMm: mediaJeVousSalue != null ? 108 : 133,
+        hMm: 50,
+        singleColFontSize: 10.0,
+        minFontSize: 6.5,
+        boldLinesCount: 1,
+      ));
+
+    if (selectedMesse == 'celebration') {
+      slide1Shapes.writeln(_pptxAdaptiveTextBox(
+        baseId: 24,
+        rawText: oraisonEtEnvoiCel,
+        xMm: 8,
+        yMm: 154,
+        wMm: 133,
+        hMm: 26,
+        singleColFontSize: 8.0,
+        minFontSize: 5.5,
+        boldLinesCount: 1,
+      ));
+    }
+
+    slide1Shapes
+      ..writeln(_pptxAdaptiveTextBox(
+        baseId: 25,
+        rawText: cel4,
+        xMm: 8,
+        yMm: 181,
+        wMm: 133,
+        hMm: 13,
+        singleColFontSize: 9.0,
+        minFontSize: 6.5,
+      ))
+      ..writeln(_pptxAdaptiveTextBox(
+        baseId: 26,
+        rawText: intentionTxt,
+        xMm: 8,
+        yMm: 194,
+        wMm: 133,
+        hMm: 12,
+        singleColFontSize: 7.5,
+        minFontSize: 5.5,
+      ));
+
+    // Volet droit Slide 1
+    slide1Shapes
+      ..writeln(_pptxTextBox(
+        id: 30,
+        rawText:
+        'Eglise $selectedEglise\n${prenomCtrl.text.trim()}  ${nomCtrl.text.trim().toUpperCase()}\n${dateCtrl.text.trim()}',
+        xMm: 156,
+        yMm: 8,
+        wMm: mediaEglise != null ? 98 : 133,
+        hMm: 28,
+        fontSizePt: 12.0,
+        boldLinesCount: 2,
+        center: true,
+      ))
+      ..writeln(_pptxAdaptiveTextBox(
+        baseId: 31,
+        rawText: cel1,
+        xMm: 156,
+        yMm: 37,
+        wMm: 133,
+        hMm: 27,
+        singleColFontSize: 8.0,
+        minFontSize: 6.0,
+      ))
+      ..writeln(_pptxAdaptiveTextBox(
+        baseId: 32,
+        rawText: '''Rite pénitentiel:
+Seigneur, prends pitié de nous
+Ô Christ, prends pitié de nous
+Seigneur, prends pitié de nous''',
+        xMm: 156,
+        yMm: 65,
+        wMm: 133,
+        hMm: 22,
+        singleColFontSize: 9.5,
+        minFontSize: 6.5,
+        boldLinesCount: 1,
+      ))
+      ..writeln(_pptxAdaptiveTextBox(
+        baseId: 33,
+        rawText: lectureTxt,
+        xMm: 156,
+        yMm: 88,
+        wMm: 133,
+        hMm: 100,
+        singleColFontSize: 10.5,
+        twoColFontSize: 8.5,
+        minFontSize: 6.0,
+        twoColThresholdChars: 1200,
+        boldLinesCount: 1,
+      ))
+      ..writeln(_pptxAdaptiveTextBox(
+        baseId: 34,
+        rawText: cel5,
+        xMm: 156,
+        yMm: 189,
+        wMm: 133,
+        hMm: 16,
+        singleColFontSize: 8.0,
+        minFontSize: 6.0,
+      ));
+
+    // --- DIAPOSITIVE 2 ---
+    final slide2Rels = StringBuffer();
+    final slide2Shapes = StringBuffer()..writeln(_pptxFoldLine(2));
+    int s2RelId = 2;
+
+    if (mediaAcclamation != null) {
+      final rId = 'rId${s2RelId++}';
+      slide2Rels.writeln(
+          '<Relationship Id="$rId" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/$mediaAcclamation"/>');
+      slide2Shapes.writeln(_pptxPicture(
+          id: 10,
+          rId: rId,
+          xMm: 118,
+          yMm: selectedMesse == 'messe' ? 76 : 146,
+          wMm: 21,
+          hMm: 21));
+    }
+
+    if (selectedMesse == 'celebration') {
+      slide2Shapes
+        ..writeln(_pptxAdaptiveTextBox(
+          baseId: 20,
+          rawText: psaumeTxt,
+          xMm: 8,
+          yMm: 8,
+          wMm: 133,
+          hMm: 136,
+          singleColFontSize: 10.5,
+          twoColFontSize: 8.5,
+          minFontSize: 6.0,
+          twoColThresholdChars: 1200,
+          boldLinesCount: 3,
+        ))
+        ..writeln(_pptxAdaptiveTextBox(
+          baseId: 21,
+          rawText: acclamationEvangile,
+          xMm: 8,
+          yMm: 146,
+          wMm: mediaAcclamation != null ? 108 : 133,
+          hMm: 22,
+          singleColFontSize: 10.0,
+          minFontSize: 6.5,
+          boldLinesCount: 1,
+        ))
+        ..writeln(_pptxAdaptiveTextBox(
+          baseId: 22,
+          rawText: cel2,
+          xMm: 8,
+          yMm: 170,
+          wMm: 133,
+          hMm: 28,
+          singleColFontSize: 9.5,
+          minFontSize: 6.5,
+        ))
+        ..writeln(_pptxAdaptiveTextBox(
+          baseId: 30,
+          rawText: evangileTxt,
+          xMm: 156,
+          yMm: 8,
+          wMm: 133,
+          hMm: 146,
+          singleColFontSize: 10.5,
+          twoColFontSize: 8.5,
+          minFontSize: 6.0,
+          twoColThresholdChars: 1200,
+          boldLinesCount: 1,
+          texteAssemblee: '    Assemblée : Gloire à Toi Seigneur',
+        ))
+        ..writeln(_pptxAdaptiveTextBox(
+          baseId: 31,
+          rawText: cel3,
+          xMm: 156,
+          yMm: 156,
+          wMm: 133,
+          hMm: 18,
+          singleColFontSize: 9.0,
+          minFontSize: 6.5,
+        ))
+        ..writeln(_pptxAdaptiveTextBox(
+          baseId: 32,
+          rawText: refrainTxt,
+          xMm: 156,
+          yMm: 176,
+          wMm: 133,
+          hMm: 24,
+          singleColFontSize: 9.0,
+          minFontSize: 6.5,
+          boldLinesCount: 1,
+        ));
+    } else {
+      // Mode 'messe'
+      slide2Shapes
+        ..writeln(_pptxAdaptiveTextBox(
+          baseId: 20,
+          rawText: psaumeTxt,
+          xMm: 8,
+          yMm: 8,
+          wMm: 133,
+          hMm: 66,
+          singleColFontSize: 10.0,
+          twoColFontSize: 8.5,
+          minFontSize: 6.0,
+          twoColThresholdChars: 400,
+          boldLinesCount: 3,
+        ))
+        ..writeln(_pptxAdaptiveTextBox(
+          baseId: 21,
+          rawText: acclamationEvangile,
+          xMm: 8,
+          yMm: 76,
+          wMm: mediaAcclamation != null ? 108 : 133,
+          hMm: 18,
+          singleColFontSize: 9.5,
+          minFontSize: 6.5,
+          boldLinesCount: 1,
+        ))
+        ..writeln(_pptxAdaptiveTextBox(
+          baseId: 22,
+          rawText: cel2,
+          xMm: 8,
+          yMm: 96,
+          wMm: 133,
+          hMm: 22,
+          singleColFontSize: 9.0,
+          minFontSize: 6.5,
+        ))
+        ..writeln(_pptxAdaptiveTextBox(
+          baseId: 23,
+          rawText: evangileLeftTxt,
+          xMm: 8,
+          yMm: 120,
+          wMm: 133,
+          hMm: 84,
+          singleColFontSize: 10.0,
+          twoColFontSize: 8.5,
+          minFontSize: 6.0,
+          twoColThresholdChars: 750,
+          boldLinesCount: 1,
+          texteAssemblee: '    Assemblée : Gloire à Toi Seigneur',
+        ))
+        ..writeln(_pptxAdaptiveTextBox(
+          baseId: 30,
+          rawText: evangileRightTxt,
+          xMm: 156,
+          yMm: 8,
+          wMm: 133,
+          hMm: 52,
+          singleColFontSize: 10.0,
+          twoColFontSize: 8.5,
+          minFontSize: 6.0,
+          twoColThresholdChars: 600,
+          boldLinesCount: 0,
+        ))
+        ..writeln(_pptxAdaptiveTextBox(
+          baseId: 31,
+          rawText: cel3,
+          xMm: 156,
+          yMm: 61,
+          wMm: 133,
+          hMm: 13,
+          singleColFontSize: 8.5,
+          minFontSize: 6.0,
+        ))
+        ..writeln(_pptxAdaptiveTextBox(
+          baseId: 32,
+          rawText: refrainTxt,
+          xMm: 156,
+          yMm: 75,
+          wMm: 133,
+          hMm: 14,
+          singleColFontSize: 8.5,
+          minFontSize: 6.0,
+          boldLinesCount: 1,
+        ))
+        ..writeln(_pptxAdaptiveTextBox(
+          baseId: 36,
+          rawText: oraisonEtEnvoiMes,
+          xMm: 156,
+          yMm: 90,
+          wMm: 133,
+          hMm: 24,
+          singleColFontSize: 7.5,
+          minFontSize: 5.5,
+          boldLinesCount: 1,
+        ))
+        ..writeln(_pptxAdaptiveTextBox(
+          baseId: 33,
+          rawText: Sanctus,
+          xMm: 156,
+          yMm: 115,
+          wMm: 133,
+          hMm: 18,
+          singleColFontSize: 7.0,
+          minFontSize: 5.5,
+          boldLinesCount: 1,
+        ))
+        ..writeln(_pptxAdaptiveTextBox(
+          baseId: 34,
+          rawText: AgnusDei,
+          xMm: 156,
+          yMm: 134,
+          wMm: 133,
+          hMm: 16,
+          singleColFontSize: 7.0,
+          minFontSize: 5.5,
+          boldLinesCount: 1,
+        ))
+        ..writeln(_pptxAdaptiveTextBox(
+          baseId: 35,
+          rawText: chantCommTxt,
+          xMm: 156,
+          yMm: 151,
+          wMm: 133,
+          hMm: 53,
+          singleColFontSize: 9.5,
+          twoColFontSize: 8.0,
+          minFontSize: 5.5,
+          twoColThresholdChars: 350,
+          boldLinesCount: 1,
+        ));
+    }
+
+    void addXml(String path, String xml) {
+      final bytes = utf8.encode(xml);
+      archive.addFile(ArchiveFile(path, bytes.length, bytes));
+    }
+
+    addXml('[Content_Types].xml', '''<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
+  <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
+  <Default Extension="xml" ContentType="application/xml"/>
+  <Default Extension="jpeg" ContentType="image/jpeg"/>
+  <Default Extension="jpg" ContentType="image/jpeg"/>
+  <Default Extension="png" ContentType="image/png"/>
+  <Override PartName="/ppt/presentation.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml"/>
+  <Override PartName="/ppt/slides/slide1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slide+xml"/>
+  <Override PartName="/ppt/slides/slide2.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slide+xml"/>
+  <Override PartName="/ppt/slideLayouts/slideLayout1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slideLayout+xml"/>
+  <Override PartName="/ppt/slideMasters/slideMaster1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slideMaster+xml"/>
+  <Override PartName="/ppt/theme/theme1.xml" ContentType="application/vnd.openxmlformats-officedocument.theme+xml"/>
+</Types>''');
+
+    addXml('_rels/.rels', '''<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="ppt/presentation.xml"/>
+</Relationships>''');
+
+    addXml('ppt/presentation.xml', '''<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<p:presentation xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"
+                xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+                xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main">
+  <p:sldMasterIdLst><p:sldMasterId id="2147483648" r:id="rId1"/></p:sldMasterIdLst>
+  <p:sldIdLst>
+    <p:sldId id="256" r:id="rId2"/>
+    <p:sldId id="257" r:id="rId3"/>
+  </p:sldIdLst>
+  <p:sldSz cx="10692000" cy="7560000" type="A4"/>
+  <p:notesSz cx="7560000" cy="10692000"/>
+</p:presentation>''');
+
+    addXml('ppt/_rels/presentation.xml.rels', '''<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideMaster" Target="slideMasters/slideMaster1.xml"/>
+  <Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="slides/slide1.xml"/>
+  <Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="slides/slide2.xml"/>
+</Relationships>''');
+
+    addXml('ppt/slides/slide1.xml', _wrapSlideXml(slide1Shapes.toString()));
+    addXml('ppt/slides/_rels/slide1.xml.rels', '''<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideLayout" Target="../slideLayouts/slideLayout1.xml"/>
+  ${slide1Rels.toString()}
+</Relationships>''');
+
+    addXml('ppt/slides/slide2.xml', _wrapSlideXml(slide2Shapes.toString()));
+    addXml('ppt/slides/_rels/slide2.xml.rels', '''<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideLayout" Target="../slideLayouts/slideLayout1.xml"/>
+  ${slide2Rels.toString()}
+</Relationships>''');
+
+    addXml('ppt/slideLayouts/slideLayout1.xml', '''<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<p:sldLayout xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"
+             xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+             xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" type="blank">
+  <p:cSld name="Blank"><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/></p:spTree></p:cSld>
+</p:sldLayout>''');
+
+    addXml('ppt/slideLayouts/_rels/slideLayout1.xml.rels', '''<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideMaster" Target="../slideMasters/slideMaster1.xml"/>
+</Relationships>''');
+
+    addXml('ppt/slideMasters/slideMaster1.xml', '''<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<p:sldMaster xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"
+             xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+             xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main">
+  <p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/></p:spTree></p:cSld>
+  <p:clrMap bg1="lt1" tx1="dk1" bg2="lt2" tx2="dk2" accent1="accent1" accent2="accent2" accent3="accent3" accent4="accent4" accent5="accent5" accent6="accent6" hlink="hlink" folHlink="folHlink"/>
+  <p:sldLayoutIdLst><p:sldLayoutId id="2147483649" r:id="rId1"/></p:sldLayoutIdLst>
+</p:sldMaster>''');
+
+    addXml('ppt/slideMasters/_rels/slideMaster1.xml.rels', '''<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideLayout" Target="../slideLayouts/slideLayout1.xml"/>
+  <Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/theme" Target="../theme/theme1.xml"/>
+</Relationships>''');
+
+    addXml('ppt/theme/theme1.xml', '''<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<a:theme xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" name="Simple">
+  <a:themeElements>
+    <a:clrScheme name="Simple">
+      <a:dk1><a:srgbClr val="000000"/></a:dk1><a:lt1><a:srgbClr val="FFFFFF"/></a:lt1>
+      <a:dk2><a:srgbClr val="1F497D"/></a:dk2><a:lt2><a:srgbClr val="EEECE1"/></a:lt2>
+      <a:accent1><a:srgbClr val="4F81BD"/></a:accent1><a:accent2><a:srgbClr val="C0504D"/></a:accent2>
+      <a:accent3><a:srgbClr val="9BBB59"/></a:accent3><a:accent4><a:srgbClr val="8064A2"/></a:accent4>
+      <a:accent5><a:srgbClr val="4BACC6"/></a:accent5><a:accent6><a:srgbClr val="F79646"/></a:accent6>
+      <a:hlink><a:srgbClr val="0000FF"/></a:hlink><a:folHlink><a:srgbClr val="800080"/></a:folHlink>
+    </a:clrScheme>
+    <a:fontScheme name="Simple">
+      <a:majorFont><a:latin typeface="Calibri"/><a:ea typeface=""/><a:cs typeface=""/></a:majorFont>
+      <a:minorFont><a:latin typeface="Calibri"/><a:ea typeface=""/><a:cs typeface=""/></a:minorFont>
+    </a:fontScheme>
+    <a:fmtScheme name="Simple">
+      <a:fillStyleLst><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:fillStyleLst>
+      <a:lnStyleLst><a:ln w="9525"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:ln><a:ln w="9525"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:ln><a:ln w="9525"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:ln></a:lnStyleLst>
+      <a:effectStyleLst><a:effectStyle><a:effectLst/></a:effectStyle><a:effectStyle><a:effectLst/></a:effectStyle><a:effectStyle><a:effectLst/></a:effectStyle></a:effectStyleLst>
+      <a:bgFillStyleLst><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:bgFillStyleLst>
+    </a:fmtScheme>
+  </a:themeElements>
+</a:theme>''');
+
+    final encoded = ZipEncoder().encode(archive);
+    return Uint8List.fromList(encoded!);
+  }
+
+  Future<void> _exportPptx() async {
+    setState(() => isGenerating = true);
+    try {
+      final bytes = await _buildPptxBytes();
+      final nomClean = nomCtrl.text.trim().replaceAll(' ', '_');
+      final fileName = nomClean.isEmpty
+          ? (selectedMesse == 'messe'
+          ? 'Feuillet_obseques_messe.pptx'
+          : 'Feuillet_obseques.pptx')
+          : 'Feuillet_$nomClean.pptx';
+
+      await Printing.sharePdf(
+        bytes: bytes,
+        filename: fileName,
+      );
+    } finally {
+      if (mounted) setState(() => isGenerating = false);
+    }
+  }
+
   pw.Widget _buildAdaptiveTwoColumnText({
     required String rawText,
     required double totalWidth,
@@ -365,8 +1355,6 @@ Temps de prière personnelle :
     );
   }
 
-  /// Reproduit la boucle de réduction automatique de police
-  /// pour éviter tout débordement dans une zone de largeur/hauteur donnée.
   double _computeAdaptiveFontSize({
     required String text,
     required double maxWidth,
@@ -398,7 +1386,6 @@ Temps de prière personnelle :
     return size < minFontSize ? minFontSize : size;
   }
 
-  /// Construit un bloc de texte stylé avec adaptation dynamique de la police
   pw.Widget _buildFlowZone({
     required String rawText,
     double maxWidth = 360,
@@ -459,7 +1446,6 @@ Temps de prière personnelle :
     );
   }
 
-  /// Place un texte à gauche et une illustration à droite sur la même ligne
   pw.Widget _buildTextWithSideImage({
     required String rawText,
     required pw.MemoryImage? sideImage,
@@ -514,10 +1500,14 @@ Temps de prière personnelle :
     final cel3 = await _loadAssetText('${selectedCelebrant}3.txt');
     final cel4 = await _loadAssetText('${selectedCelebrant}4.txt');
     final cel5 = await _loadAssetText('${selectedCelebrant}5.txt');
-    final lectureTxt = await _loadAssetText('$selectedLecture.txt');
-    final psaumeTxt = await _loadAssetText('$selectedPsaume.txt');
-    final evangileTxt = await _loadAssetText('$selectedEvangile.txt');
-    final refrainTxt = await _loadAssetText('$selectedRefrain.txt');
+    final lectureTxt =
+        customLectureText ?? await _loadAssetText('$selectedLecture.txt');
+    final psaumeTxt =
+        customPsaumeText ?? await _loadAssetText('$selectedPsaume.txt');
+    final evangileTxt =
+        customEvangileText ?? await _loadAssetText('$selectedEvangile.txt');
+    final refrainTxt =
+        customRefrainText ?? await _loadAssetText('$selectedRefrain.txt');
     final chantCommTxt = selectedMesse == 'messe'
         ? (customChantCommText ?? await _loadAssetText('$selectedChantComm.txt'))
         : '';
@@ -560,7 +1550,6 @@ Prière litanique
       italic: fontItalic,
     );
 
-    // PAGE 1 : Volet gauche (fin / prières / intention) + Volet droit (en-tête + image + cel1 + lecture + cel5)
     pdf.addPage(
       pw.Page(
         pageFormat: pageFormat,
@@ -613,14 +1602,16 @@ Prière litanique
                       initialFontSize: 10.0,
                       boldLinesCount: 1,
                     ),
-                    pw.SizedBox(height: 12),
-                    _buildFlowZone(
-                      rawText: _normalizePdfApostrophes(oraisonEtEnvoi),
-                      maxWidth: zoneWidth,
-                      maxHeight: 85,
-                      initialFontSize: 8,
-                      boldLinesCount: 1,
-                    ),
+                    if (selectedMesse == 'celebration') ...[
+                      pw.SizedBox(height: 12),
+                      _buildFlowZone(
+                        rawText: _normalizePdfApostrophes(oraisonEtEnvoiCel),
+                        maxWidth: zoneWidth,
+                        maxHeight: 85,
+                        initialFontSize: 8,
+                        boldLinesCount: 1,
+                      ),
+                    ],
                     pw.SizedBox(height: 12),
                     _buildFlowZone(
                       rawText: cel4,
@@ -734,8 +1725,6 @@ Seigneur, prends pitié de nous''',
       ),
     );
 
-// PAGE 2 : Volet gauche (Psaume + Acclamation + cel2 [+ début Évangile si messe])
-//          Volet droit (Évangile [+ suite Évangile si messe] + cel3 + Refrain [+ chantComm si messe])
     pdf.addPage(
       pw.Page(
         pageFormat: pageFormat,
@@ -744,7 +1733,6 @@ Seigneur, prends pitié de nous''',
           return pw.Row(
             crossAxisAlignment: pw.CrossAxisAlignment.start,
             children: [
-              // --- VOLET GAUCHE ---
               pw.Expanded(
                 child: pw.Padding(
                   padding: const pw.EdgeInsets.only(right: 10),
@@ -815,11 +1803,8 @@ Seigneur, prends pitié de nous''',
                   ),
                 ),
               ),
-
               pw.VerticalDivider(
                   width: 16, thickness: 0.5, color: PdfColors.grey400),
-
-              // --- VOLET DROIT ---
               pw.Expanded(
                 child: pw.Padding(
                   padding: const pw.EdgeInsets.only(left: 10),
@@ -844,7 +1829,7 @@ Seigneur, prends pitié de nous''',
                         _buildAdaptiveTwoColumnText(
                           rawText: _normalizePdfApostrophes(evangileRightTxt),
                           totalWidth: zoneWidth,
-                          maxHeight: 180,
+                          maxHeight: 170,
                           singleColFontSize: 10.5,
                           twoColFontSize: 9.0,
                           minFontSize: 7.0,
@@ -857,18 +1842,26 @@ Seigneur, prends pitié de nous''',
                       _buildFlowZone(
                         rawText: _normalizePdfApostrophes(cel3),
                         maxWidth: zoneWidth,
-                        maxHeight: 40,
+                        maxHeight: 30,
                         initialFontSize: 9.0,
                       ),
                       pw.SizedBox(height: 8),
                       _buildFlowZone(
                         rawText: refrainTxt,
                         maxWidth: zoneWidth,
-                        maxHeight: 40,
+                        maxHeight: 30,
                         initialFontSize: 9,
                         boldLinesCount: 1,
                       ),
                       if (selectedMesse == 'messe') ...[
+                        pw.SizedBox(height: 6),
+                        _buildFlowZone(
+                          rawText: _normalizePdfApostrophes(oraisonEtEnvoiMes),
+                          maxWidth: zoneWidth,
+                          maxHeight: 45,
+                          initialFontSize: 7,
+                          boldLinesCount: 1,
+                        ),
                         pw.SizedBox(height: 6),
                         _buildFlowZone(
                           rawText: Sanctus,
@@ -889,11 +1882,11 @@ Seigneur, prends pitié de nous''',
                         _buildAdaptiveTwoColumnText(
                           rawText: _normalizePdfApostrophes(chantCommTxt),
                           totalWidth: zoneWidth,
-                          maxHeight: 165,
+                          maxHeight: 145,
                           singleColFontSize: 10.5,
                           twoColFontSize: 9.0,
                           minFontSize: 6.0,
-                          twoColThresholdChars: 350,
+                          twoColThresholdChars: 300,
                           boldLinesCount: 1,
                           texteAssemblee: '',
                         ),
@@ -920,7 +1913,6 @@ Seigneur, prends pitié de nous''',
           ? 'Feuillet_obseques_messe.pdf'
           : 'Feuillet_obseques.pdf';
 
-      // Ouvre l'aperçu PDF natif (permet d'imprimer, partager ou sauvegarder sur Android & Windows)
       await Navigator.of(context).push(
         MaterialPageRoute(
           builder: (_) => Scaffold(
@@ -943,7 +1935,8 @@ Seigneur, prends pitié de nous''',
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Feuillet Obsèques - Paroisse St Joseph des Jalles    -    V1.01 ©AC 2026'),
+        title: const Text(
+            'Feuillet Obsèques - Paroisse St Joseph des Jalles    -    V1.1 ©AC 2026'),
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
@@ -953,7 +1946,6 @@ Seigneur, prends pitié de nous''',
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                // Identité du défunt & Date
                 Wrap(
                   spacing: 12,
                   runSpacing: 12,
@@ -998,8 +1990,6 @@ Seigneur, prends pitié de nous''',
                   ],
                 ),
                 const SizedBox(height: 16),
-
-                // Lieu, Célébrant, Type de célébration
                 Wrap(
                   spacing: 12,
                   runSpacing: 12,
@@ -1060,8 +2050,6 @@ Seigneur, prends pitié de nous''',
                   ],
                 ),
                 const SizedBox(height: 16),
-
-                // Textes liturgiques
                 Wrap(
                   spacing: 12,
                   runSpacing: 12,
@@ -1160,7 +2148,11 @@ Seigneur, prends pitié de nous''',
                             onPressed: _pickChantCommFile,
                             icon: const Icon(Icons.file_open),
                             label: Text(
-                              customChantCommName ?? 'Option : Fichier chant',
+                              customChantCommName ?? 'Fichier chant',
+                              style: const TextStyle(
+                                fontSize: 12,
+                                fontStyle: FontStyle.italic,
+                              ),
                             ),
                           ),
                           if (customChantCommText != null) ...[
@@ -1179,9 +2171,106 @@ Seigneur, prends pitié de nous''',
                     ],
                   ],
                 ),
+                const SizedBox(height: 14),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: OutlinedButton.icon(
+                    onPressed: () =>
+                        setState(() => showFileButtons = !showFileButtons),
+                    icon: Icon(
+                        showFileButtons ? Icons.expand_less : Icons.folder_open,
+                        size: 18),
+                    label: Text(
+                      showFileButtons
+                          ? 'Masquer choix fichiers'
+                          : 'Choix fichiers',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontStyle: FontStyle.italic,
+                      ),
+                    ),
+                  ),
+                ),
+                if (showFileButtons) ...[
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 10,
+                    runSpacing: 10,
+                    children: [
+                      _buildCustomTxtButton(
+                        defaultLabel: 'Fichier 1ère lecture',
+                        loadedName: customLectureName,
+                        onPick: () => _pickLiturgicalTxtFile(
+                          onLoaded: (txt, name) {
+                            customLectureText = txt;
+                            customLectureName = name;
+                          },
+                        ),
+                        onClear: () => setState(() {
+                          customLectureText = null;
+                          customLectureName = null;
+                        }),
+                      ),
+                      _buildCustomTxtButton(
+                        defaultLabel: 'Fichier Psaume',
+                        loadedName: customPsaumeName,
+                        onPick: () => _pickLiturgicalTxtFile(
+                          onLoaded: (txt, name) {
+                            customPsaumeText = txt;
+                            customPsaumeName = name;
+                          },
+                        ),
+                        onClear: () => setState(() {
+                          customPsaumeText = null;
+                          customPsaumeName = null;
+                        }),
+                      ),
+                      _buildCustomTxtButton(
+                        defaultLabel: 'Fichier Évangile',
+                        loadedName: customEvangileName,
+                        onPick: () => _pickLiturgicalTxtFile(
+                          onLoaded: (txt, name) {
+                            customEvangileText = txt;
+                            customEvangileName = name;
+                          },
+                        ),
+                        onClear: () => setState(() {
+                          customEvangileText = null;
+                          customEvangileName = null;
+                        }),
+                      ),
+                      _buildCustomTxtButton(
+                        defaultLabel: 'Fichier PU',
+                        loadedName: customPuName,
+                        onPick: () => _pickLiturgicalTxtFile(
+                          onLoaded: (txt, name) {
+                            customPuText = txt;
+                            customPuName = name;
+                          },
+                        ),
+                        onClear: () => setState(() {
+                          customPuText = null;
+                          customPuName = null;
+                        }),
+                      ),
+                      _buildCustomTxtButton(
+                        defaultLabel: 'Fichier Refrain',
+                        loadedName: customRefrainName,
+                        onPick: () => _pickLiturgicalTxtFile(
+                          onLoaded: (txt, name) {
+                            customRefrainText = txt;
+                            customRefrainName = name;
+                          },
+                        ),
+                        onClear: () => setState(() {
+                          customRefrainText = null;
+                          customRefrainName = null;
+                        }),
+                      ),
+                    ],
+                  ),
+                ],
                 const SizedBox(height: 20),
-
-                // Boutons Photo & Génération
                 Wrap(
                   spacing: 12,
                   runSpacing: 12,
@@ -1209,20 +2298,25 @@ Seigneur, prends pitié de nous''',
                         ],
                       ],
                     ),
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
+                    Wrap(
+                      spacing: 12,
+                      runSpacing: 12,
                       children: [
                         OutlinedButton.icon(
                           onPressed: _exportPuTxt,
                           icon: const Icon(Icons.description),
-                          label: const Text('Exporter PU.txt'),
+                          label: const Text('2. Export PU.txt'),
                         ),
-                        const SizedBox(width: 12),
+                        OutlinedButton.icon(
+                          onPressed: isGenerating ? null : _exportPptx,
+                          icon: const Icon(Icons.slideshow),
+                          label: const Text('1. Export PowerPoint'),
+                        ),
                         FilledButton.icon(
                           onPressed: isGenerating ? null : _onGeneratePressed,
                           icon: const Icon(Icons.picture_as_pdf),
                           label: const Text(
-                            'Générer le feuillet',
+                            '1. Générer le feuillet',
                             style: TextStyle(
                                 fontSize: 16, fontWeight: FontWeight.bold),
                           ),
